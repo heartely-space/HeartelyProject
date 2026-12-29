@@ -1,0 +1,276 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                      String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                    String                   @db.VarChar(160)
+  email                   String                   @unique @db.VarChar(320)
+  passwordHash            String                   @map("password_hash") @db.VarChar(255)
+  role                    String                   @db.VarChar(30)
+  active                  Boolean                  @default(true)
+  emailVerifiedAt         DateTime?                @map("email_verified_at") @db.Timestamptz
+  createdAt               DateTime                 @default(now()) @map("created_at") @db.Timestamptz
+  checkIns                CheckIn[]
+  stories                 Story[]
+  comments                Comment[]
+  reactions               Reaction[]
+  reports                 Report[]
+  privacySettings         PrivacySetting?
+  sessions                UserSession[]
+  emailVerificationTokens EmailVerificationToken[]
+  passwordResetTokens     PasswordResetToken[]
+  coupleMemberships       CoupleMember[]
+  createdInvitations      CoupleInvitation[]       @relation("InvitationCreator")
+  acceptedInvitations     CoupleInvitation[]       @relation("InvitationAcceptor")
+  sentMessages            Message[]
+  reflections             PersonalReflection[]
+  notifications           Notification[]
+  auditEvents             AuditEvent[]
+  terminatedCouples       CoupleSpace[]             @relation("CoupleTerminator")
+
+  @@map("users")
+}
+
+model CheckIn {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  connectionLevel String   @map("connection_level") @db.VarChar(40)
+  note            String?
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+  user            User     @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("check_ins")
+}
+
+model Story {
+  id         String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  authorId   String     @map("author_id") @db.Uuid
+  title      String     @db.VarChar(180)
+  body       String
+  category   String     @db.VarChar(80)
+  visibility String     @db.VarChar(30)
+  anonymous  Boolean    @default(false)
+  status     String     @db.VarChar(30)
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  author     User       @relation(fields: [authorId], references: [id])
+  comments   Comment[]
+  reactions  Reaction[]
+  reports    Report[]
+
+  @@index([status, createdAt(sort: Desc)], map: "idx_stories_feed")
+  @@map("stories")
+}
+
+model Comment {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storyId   String   @map("story_id") @db.Uuid
+  authorId  String   @map("author_id") @db.Uuid
+  body      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  story     Story    @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  author    User     @relation(fields: [authorId], references: [id])
+
+  @@index([storyId, createdAt])
+  @@map("comments")
+}
+
+model Reaction {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storyId   String   @map("story_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  story     Story    @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([storyId, userId])
+  @@map("reactions")
+}
+
+model Report {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reporterId String   @map("reporter_id") @db.Uuid
+  storyId    String?  @map("story_id") @db.Uuid
+  reason     String   @db.VarChar(160)
+  details    String?
+  status     String   @db.VarChar(30)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  reporter   User     @relation(fields: [reporterId], references: [id])
+  story      Story?   @relation(fields: [storyId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt(sort: Desc)])
+  @@map("reports")
+}
+
+model PrivacySetting {
+  userId                 String  @id @map("user_id") @db.Uuid
+  anonymousByDefault     Boolean @default(false) @map("anonymous_by_default")
+  allowCommunityMessages Boolean @default(true) @map("allow_community_messages")
+  user                   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("privacy_settings")
+}
+
+model Certificate {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  certificateNumber     String    @unique @map("certificate_number") @db.VarChar(40)
+  partnerOne            String    @map("partner_one") @db.VarChar(120)
+  partnerTwo            String    @map("partner_two") @db.VarChar(120)
+  relationshipStartDate DateTime? @map("relationship_start_date") @db.Date
+  issuedDate            DateTime  @map("issued_date") @db.Date
+  active                Boolean   @default(true)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  promiseJson           String?   @map("promise_json")
+
+  @@map("certificates")
+}
+
+model UserSession {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.VarChar(128)
+  csrfToken String   @map("csrf_token") @db.VarChar(43)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("user_sessions")
+}
+
+model EmailVerificationToken {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.VarChar(128)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz
+  usedAt    DateTime? @map("used_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("email_verification_tokens")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.VarChar(128)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz
+  usedAt    DateTime? @map("used_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("password_reset_tokens")
+}
+
+model CoupleSpace {
+  id                 String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  status             String         @default("PENDING") @db.VarChar(20)
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  terminatedAt       DateTime?      @map("terminated_at") @db.Timestamptz
+  terminatedByUserId String?        @map("terminated_by_user_id") @db.Uuid
+  terminatedBy       User?          @relation("CoupleTerminator", fields: [terminatedByUserId], references: [id], onDelete: SetNull)
+  members            CoupleMember[]
+  invitations        CoupleInvitation[]
+  messages           Message[]
+
+  @@index([status, createdAt])
+  @@map("couple_spaces")
+}
+
+model CoupleMember {
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  coupleSpaceId String      @map("couple_space_id") @db.Uuid
+  userId        String      @map("user_id") @db.Uuid
+  status        String      @default("PENDING") @db.VarChar(20)
+  joinedAt      DateTime?   @map("joined_at") @db.Timestamptz
+  revokedAt     DateTime?   @map("revoked_at") @db.Timestamptz
+  coupleSpace   CoupleSpace @relation(fields: [coupleSpaceId], references: [id])
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([coupleSpaceId, userId])
+  @@index([userId, status])
+  @@map("couple_members")
+}
+
+model CoupleInvitation {
+  id               String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  coupleSpaceId    String      @map("couple_space_id") @db.Uuid
+  createdByUserId  String      @map("created_by_user_id") @db.Uuid
+  acceptedByUserId String?     @map("accepted_by_user_id") @db.Uuid
+  tokenHash        String      @unique @map("token_hash") @db.VarChar(128)
+  status           String      @default("PENDING") @db.VarChar(20)
+  expiresAt        DateTime    @map("expires_at") @db.Timestamptz
+  consumedAt       DateTime?   @map("consumed_at") @db.Timestamptz
+  revokedAt        DateTime?   @map("revoked_at") @db.Timestamptz
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  coupleSpace      CoupleSpace @relation(fields: [coupleSpaceId], references: [id])
+  createdBy        User        @relation("InvitationCreator", fields: [createdByUserId], references: [id])
+  acceptedBy       User?       @relation("InvitationAcceptor", fields: [acceptedByUserId], references: [id])
+
+  @@index([coupleSpaceId, status, expiresAt])
+  @@map("couple_invitations")
+}
+
+model Message {
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  coupleSpaceId String      @map("couple_space_id") @db.Uuid
+  senderId      String      @map("sender_id") @db.Uuid
+  body          String
+  clientId      String?     @map("client_id") @db.VarChar(100)
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  coupleSpace   CoupleSpace @relation(fields: [coupleSpaceId], references: [id])
+  sender        User        @relation(fields: [senderId], references: [id])
+
+  @@unique([coupleSpaceId, senderId, clientId])
+  @@index([coupleSpaceId, createdAt])
+  @@map("messages")
+}
+
+model PersonalReflection {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  body      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt(sort: Desc)])
+  @@map("personal_reflections")
+}
+
+model Notification {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  kind      String    @db.VarChar(80)
+  payload   Json
+  readAt    DateTime? @map("read_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("notifications")
+}
+
+model AuditEvent {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actorId     String?  @map("actor_id") @db.Uuid
+  eventType   String   @map("event_type") @db.VarChar(100)
+  subjectType String   @map("subject_type") @db.VarChar(100)
+  subjectId   String?  @map("subject_id") @db.VarChar(100)
+  metadata    Json?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  actor       User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([subjectType, subjectId, createdAt])
+  @@index([actorId, createdAt])
+  @@map("audit_events")
+}

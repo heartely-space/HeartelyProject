@@ -1,0 +1,44 @@
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,300;1,9..144,400;1,9..144,600&family=Nunito:wght@300;400;500;600;700&display=swap');
+:root {
+  --color-background: #FAF6F1;
+  --color-foreground: #2C1A0E;
+  --color-card: #FFF8F2;
+  --color-card-foreground: #2C1A0E;
+  --color-primary: #C2614A;
+  --color-primary-foreground: #FFF8F2;
+  --color-secondary: #F0DDD3;
+  --color-secondary-foreground: #5C3526;
+  --color-muted: #EDE5DE;
+  --color-muted-foreground: #8C6B58;
+  --color-accent: #D9876C;
+  --color-accent-foreground: #FFF8F2;
+  --color-border: #DDD0C5;
+  --color-ring: #C2614A;
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-body: 'Nunito', sans-serif;
+  --radius: 0.75rem;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: #FAF6F1;
+  color: #2C1A0E;
+  font-family: 'Nunito', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+::-webkit-scrollbar {
+  width: 0;
+  opacity: 0;
+}
+
+.font-display {
+  font-family: 'Fraunces', Georgia, serif;
+}
